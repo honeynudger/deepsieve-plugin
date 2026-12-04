@@ -73,7 +73,8 @@ Blueprint is about (the run reports what it chose as `derived_brief`).
 
 **3. Run real research — and tell the user what it costs.** Drop `dry_run`
 and send `blueprint_id`.
-A run bills prepaid credits (typically $10, or $20 at `"depth":"max"`) and
+A run bills prepaid credits (full reports from $10; pay-as-you-go runs are
+Standard depth, and `"depth":"max"` needs a plan with `max_research`) and
 takes **15–60 minutes**. Always send an `Idempotency-Key` header so a retry
 can't double-bill. Poll `GET /v1/research/runs/{run_id}` every ~15s until
 `"done": true`; never hold a connection open. `"monitored": true` is the
