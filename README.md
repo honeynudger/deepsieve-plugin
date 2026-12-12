@@ -26,6 +26,13 @@ gemini extensions install https://github.com/honeynudger/deepsieve-plugin
 
 **Any agent with the skills CLI:** `npx skills add honeynudger/deepsieve-plugin`
 
+**Codex**
+
+```
+codex plugin marketplace add honeynudger/deepsieve-plugin
+codex plugin add deepsieve@deepsieve-plugin
+```
+
 **Any MCP client:** add the remote server `https://deepsieve.ai/mcp` (streamable HTTP).
 
 The first time you connect, you sign in to DeepSieve in your browser. You do not need an API key. For REST calls or CI, create an API key in the app instead; the skill explains how.
