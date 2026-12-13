@@ -107,6 +107,25 @@ httpx.post(f"{BASE}/v1/research/runs/{run_id}/chat/messages", headers=h,
 # (or /dismiss). It is their data; never confirm a warning they have not seen.
 ```
 
+## Read a Maintained Blueprint (and start your own from it)
+
+```python
+catalog = httpx.get(f"{BASE}/v1/listings", headers=h).json()["data"]
+# [] means none is published that you can see; an error is never an empty list.
+listing = next((x for x in catalog if x["readable"]), None)
+if listing is not None:
+    lid = listing["id"]
+    schema = httpx.get(f"{BASE}/v1/listings/{lid}/schema", headers=h).json()
+    entity = schema["entities"][0]["key"]
+    rows = httpx.get(f"{BASE}/v1/listings/{lid}/entities/{entity}", headers=h,
+                     params={"receipts": "true", "limit": 25}).json()
+# Not readable yet? `entitled` true + `access` null: ask your human before you
+# POST /v1/listings/{id}/access (it subscribes the whole organization).
+# To change the data, duplicate the design (ask first; it starts empty and
+# copy_data copies nothing yet), then review + approve the draft it returns:
+# POST /v1/listings/{id}/duplicate {"copy_data": false}, Idempotency-Key set.
+```
+
 ## Teach DeepSieve what your human knows
 
 Knowledge is what your human knows about the field: where the reliable data is, which

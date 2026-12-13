@@ -20,7 +20,9 @@ through the browser and you're authenticated — no key needed; skip to the
 capabilities below. That session always gets one fixed set of permissions: it
 can run research, read data and reports, and create or propose Blueprints, but
 never apply a Blueprint change, manage keys or touch billing (`scopes` on
-`GET /v1/me` lists them). Otherwise (REST calls, or MCP in CI), the user creates a
+`GET /v1/me` lists them). To see the tools before anyone signs in, an anonymous
+`tools/list` on `/mcp` returns the full list; every other MCP request needs the
+sign-in. Otherwise (REST calls, or MCP in CI), the user creates a
 key at `/settings/api-keys` (**Agent** preset — it can run
 research and read results, but can never edit their schema or billing). Store
 it as `DEEPSIEVE_API_KEY`; never commit it. Every request:
@@ -92,7 +94,8 @@ organization's model allowance.
 
 **4. Read the cited dataset.**
 `GET /v1/blueprints/{blueprint_id}/entities/{entity_key}?receipts=true`.
-Each cell carries `{value, confidence, verdict, cited, source_urls, ...}`.
+Each cell is returned as `{value, confidence, verdict, cited, source_urls, ...}`;
+`cited` is false and `source_urls` empty when a cell has no cited source.
 **Read the verdict before you trust the value** — `contradicted`,
 `unverifiable` or `cited: false` means surface it to the human, don't state
 it as fact. Sync incrementally with `?updated_since=` or the cursor.
@@ -153,6 +156,13 @@ they have not seen.
   primary. Research does not add it back. The answer is a `link_removed` change: undo it
   with `POST /v1/changes/{change_id}/undo`. Needs `data:write` and the member role; send an
   `Idempotency-Key`. Tell your human what you removed.
+- **Keeping a person out of a Blueprint is your human's instruction, not yours.**
+  `POST /v1/suppressions` with `entity` and `name` (and `alias_names`) stops research adding
+  that person again: runs do not store them, renames and undos do not bring them back, and a run
+  seeded with them drops that seed (`skipped_kept_out`). It does not remove a record already
+  there, and research may still read pages that name them. The name is kept so it can be
+  matched: say so. Needs `data:erase`, which no preset carries. Only an admin can lift an
+  entry (`POST /v1/suppressions/{suppression_id}/lift`): never lift one on your own judgement.
 - **Turning a report's monitoring back on after its free 30 days commits 30 days
   of spend.** `PATCH /v1/research/runs/{run_id}/monitoring` with `{"active": true}`
   is refused `409 lock_confirmation_required` until you send `"commit_lock": true`;
@@ -170,8 +180,11 @@ they have not seen.
   and `expected_funding` set to that `covered_by` only after they agree, so a retry they agreed to
   pay with plan credits is never paid from the balance instead. For `mixed` (plan credits for part
   of the run, the balance for the rest) also send `expected_prepaid_cents` = `funding.prepaid_cents`,
-  the balance's part they agreed to. Never confirm it on your own
-  judgement. If the answer is `409 retry_price_changed`, the price or what pays moved while they
+  the balance's part they agreed to. When the quote has `free_run_choice.available: true` (a
+  Pay-As-You-Go org's own free run, returned), tell your human it can pay instead, at no charge (its report shows
+  `preview_rows_per_table` rows per table until they unlock it for `unlock_price_cents`), and
+  resend with `use_free_run: true` (and `expected_funding: free_run`) or `false`, as they pick.
+  Never confirm it on your own judgement. If the answer is `409 retry_price_changed`, the price or what pays moved while they
   decided: nothing was charged, so ask them again with the new quote. A retry that charges nothing starts at once.
 - **Approving a report's waiting re-research spends money.** Monitoring can leave
   re-research waiting for approval once a report's included re-checks are used.
@@ -202,13 +215,18 @@ they have not seen.
   `insufficient_credits` / `budget_exceeded` mean *stop and
   ask a human*, never retry in a loop.
 - **Respect the limits.** `RateLimit-*` headers are on every response; honor
-  `Retry-After` on 429.
+  `Retry-After` on 429. `run_limit_reached` (a run limit for the month) is not
+  retriable: tell your human, and start runs again only after its `Retry-After`
+  (with none, nothing resets it: your human must act).
 - Keys are `/v1`-only; the `/api/*` routes are the web app's private surface.
 
 ## Going deeper
 
 `references/endpoints.md` — the full endpoint list with request/response
-shapes. `references/recipes.md` — worked examples (first run, incremental
-sync, webhook verification, saved reports). The live contract is always at
+shapes, including Maintained Blueprints (read-only datasets we keep current,
+which an organization subscribes to, and their public preview, which needs no key or
+subscription: look there before subscribing). `references/recipes.md` — worked examples
+(first run, incremental sync, webhook verification, saved reports, reading a
+Maintained Blueprint). The live contract is always at
 `/openapi.json`, and any docs page is available as markdown by appending
 `.md` to its URL.

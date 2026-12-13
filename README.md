@@ -62,6 +62,12 @@ The server gives your agent typed tools over DeepSieve's API. With them, an agen
 
 A browser-login session can't apply a change to your active Blueprint, manage API keys, or start or change a charge. Those stay with a person in the app.
 
+## Network endpoints and credentials
+
+- **Endpoints:** the plugin connects your agent to DeepSieve's remote MCP server at `https://deepsieve.ai/mcp` (streamable HTTP). Sign-in happens at `https://login.deepsieve.ai`.
+- **Credentials:** you sign in with your DeepSieve account in the browser the first time you connect (OAuth). No API key is needed for the MCP connection. The optional REST and CI examples in the skill use an API key that you create yourself, read from the `DEEPSIEVE_API_KEY` environment variable (and a `DEEPSIEVE_BASE` URL). Nothing else on your machine is read.
+- **Nothing runs locally:** this repository contains no hooks, scripts or executables.
+
 ## Using it
 
 Once connected, ask your agent in plain language, for example:
