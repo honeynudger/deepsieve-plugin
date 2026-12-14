@@ -6,18 +6,19 @@
 # 1. auth
 curl -s $BASE/v1/me -H "Authorization: Bearer $DEEPSIEVE_API_KEY"
 
-# 2. schema — every read names its Blueprint; take the active one
-BP=$(curl -s $BASE/v1/blueprints -H "Authorization: Bearer $DEEPSIEVE_API_KEY" \
-  | jq -r '.data[] | select(.is_active) | .id')
+# 2. schema: every read names its Blueprint; take the active one
+curl -s $BASE/v1/blueprints -H "Authorization: Bearer $DEEPSIEVE_API_KEY" -o blueprints.json
+BP=$(jq -r '.data[] | select(.is_active) | .id' blueprints.json)
 curl -s $BASE/v1/blueprints/$BP -H "Authorization: Bearer $DEEPSIEVE_API_KEY"
 
 # 3. a free run that behaves like a real one (naming $BP checks the id before you pay)
-LOC=$(curl -s -D - -o /dev/null -X POST $BASE/v1/research/runs \
+curl -s -D headers.txt -o /dev/null -X POST $BASE/v1/research/runs \
   -H "Authorization: Bearer $DEEPSIEVE_API_KEY" -H 'Content-Type: application/json' \
-  -d "{\"query\":\"anything\",\"dry_run\":true,\"blueprint_id\":\"$BP\"}" | grep -i '^location:' | tr -d '\r' | cut -d' ' -f2)
+  -d "{\"query\":\"anything\",\"dry_run\":true,\"blueprint_id\":\"$BP\"}"
+LOC=$(grep -i '^location:' headers.txt | tr -d '\r' | cut -d' ' -f2)
 
 # 4. poll it exactly as you would a real run
-until curl -s "$BASE$LOC" -H "Authorization: Bearer $DEEPSIEVE_API_KEY" | grep -q '"done":true'; do sleep 5; done
+until curl -s "$BASE$LOC" -H "Authorization: Bearer $DEEPSIEVE_API_KEY" -o run.json && grep -q '"done":true' run.json; do sleep 5; done
 ```
 
 ## A real run, retry-safe
